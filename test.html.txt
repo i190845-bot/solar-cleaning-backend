@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Solar Panel Classifier</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 600px;
+      margin: 50px auto;
+      padding: 20px;
+    }
+    .container {
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      padding: 20px;
+    }
+    h1 { color: #333; }
+    input[type="file"] {
+      margin: 20px 0;
+      padding: 10px;
+    }
+    button {
+      background-color: #4CAF50;
+      color: white;
+      padding: 12px 24px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    button:hover { background-color: #45a049; }
+    button:disabled {
+      background-color: #ccc;
+      cursor: not-allowed;
+    }
+    #result {
+      margin-top: 20px;
+      padding: 15px;
+      border-radius: 4px;
+      font-size: 18px;
+      font-weight: bold;
+    }
+    .success { background-color: #d4edda; color: #155724; }
+    .error { background-color: #f8d7da; color: #721c24; }
+    #preview {
+      max-width: 100%;
+      margin-top: 20px;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🌞 Solar Panel Cleaning Classifier</h1>
+    <p>Upload an image of a solar panel to check if it needs cleaning</p>
+    
+    <input type="file" id="imageInput" accept="image/*">
+    <br>
+    <img id="preview" style="display: none;">
+    <br>
+    <button onclick="predict()" id="predictBtn">Analyze Panel</button>
+    
+    <div id="result"></div>
+  </div>
+
+  <script>
+    // Preview image
+    document.getElementById('imageInput').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(event) {
+          const preview = document.getElementById('preview');
+          preview.src = event.target.result;
+          preview.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    async function predict() {
+      const fileInput = document.getElementById('imageInput');
+      const resultDiv = document.getElementById('result');
+      const btn = document.getElementById('predictBtn');
+      
+      if (!fileInput.files[0]) {
+        alert('Please select an image first');
+        return;
+      }
+      
+      const formData = new FormData();
+      formData.append('image', fileInput.files[0]);
+      
+      btn.disabled = true;
+      resultDiv.innerHTML = '⏳ Analyzing...';
+      resultDiv.className = '';
+      
+      try {
+        const response = await fetch('http://localhost:3000/predict', {
+          method: 'POST',
+          body: formData
+        });
+        
+        const result = await response.json();
+        
+        if (result.status === 'success') {
+          const emoji = result.label === 'clean' ? '✅' : '⚠️';
+          resultDiv.innerHTML = `
+            ${emoji} <strong>${result.label.toUpperCase()}</strong><br>
+            Confidence: ${(result.confidence * 100).toFixed(2)}%<br>
+            ${result.message}
+          `;
+          resultDiv.className = 'success';
+        } else {
+          resultDiv.innerHTML = `❌ Error: ${result.message}`;
+          resultDiv.className = 'error';
+        }
+      } catch (error) {
+        resultDiv.innerHTML = `❌ Error: ${error.message}<br>Make sure the server is running on port 3000`;
+        resultDiv.className = 'error';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
